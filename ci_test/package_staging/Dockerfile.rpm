@@ -1,0 +1,6 @@
+FROM fedora:36
+RUN dnf install -y python3-pip rpm-build shadow-utils findutils initscripts chkconfig \
+    && python3 -m pip install --no-cache-dir ansible-core==2.16.16 \
+    && useradd --uid 1002 attacker
+WORKDIR /source
+CMD ["python3", "ci_test/package_staging/test_staging.py"]
