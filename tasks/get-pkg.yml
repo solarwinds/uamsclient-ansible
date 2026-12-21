@@ -37,11 +37,13 @@
         (item.stat.mode | default('0000'))[-2:] is match('^[0145]{2}$')
         or (item.stat.mode | default('0000'))[-4] in ['1', '3', '5', '7']
     fail_msg: >-
-      Unsafe staging path {{ item.invocation.module_args.path }}.
+      Unsafe staging path {{ uams_inspected_path }}.
       Use root-owned directories without symlinks or unprotected group/other write access.
+  vars:
+    uams_inspected_path: "{{ uams_local_pkg_path.split('/')[: item.item] | join('/') or '/' }}"
   loop: "{{ uams_staging_paths.results }}"
   loop_control:
-    label: "{{ item.invocation.module_args.path }}"
+    label: "{{ uams_inspected_path }}"
   when: item.stat.exists or item.item < (uams_local_pkg_path.split('/') | length)
 
 - name: Create missing staging directory without adopting an existing path

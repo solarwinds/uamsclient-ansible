@@ -214,6 +214,13 @@ class PackageStagingTests(unittest.TestCase):
         self.assert_success(self.apply(uams_local_pkg_path=str(custom)))
         self.assertEqual(list(custom.iterdir()), [])
 
+    def test_missing_staging_ancestor_reports_path(self):
+        missing = self.root / "missing"
+        result = self.apply(uams_local_pkg_path=str(missing / "staging"))
+        self.assert_rejected(result)
+        self.assertIn(f"Unsafe staging path {missing}.", result.stdout)
+        self.assertFalse(missing.exists())
+
     def test_root_owned_directory_under_attacker_owned_ancestor_is_rejected(self):
         parent = self.root / "attacker-parent"
         parent.mkdir()
