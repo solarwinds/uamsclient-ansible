@@ -145,7 +145,7 @@ class PackageStagingTests(unittest.TestCase):
             )
             self.assertEqual(result.returncode, 0, result.stderr)
 
-    def apply(self, env=None, **variables):
+    def apply(self, env=None, pre_tasks=None, **variables):
         playbook = self.root / "playbook.json"
         playbook.write_text(
             json.dumps(
@@ -164,6 +164,9 @@ class PackageStagingTests(unittest.TestCase):
                             "install_pkg_url": self.url,
                             **variables,
                         },
+                        # The fixture uses SysV even when the container's PID 1 is not an init system.
+                        "module_defaults": {"ansible.builtin.service": {"use": "sysvinit"}},
+                        "pre_tasks": pre_tasks or [],
                         "roles": [str(SOURCE)],
                     }
                 ]
@@ -273,6 +276,19 @@ class PackageStagingTests(unittest.TestCase):
 
     def test_digest_only_checksum_installs_package(self):
         self.assert_success(self.apply())
+
+    def test_container_pause_service_manager_uses_fixture(self):
+        self.assert_success(
+            self.apply(
+                pre_tasks=[
+                    {
+                        "ansible.builtin.set_fact": {
+                            "ansible_facts": "{{ ansible_facts | combine({'service_mgr': 'pause'}) }}"
+                        }
+                    }
+                ]
+            )
+        )
 
     def test_checksum_mismatch_prevents_installation(self):
         (self.web / f"uamsclient.{self.kind}.sha256").write_text("0" * 64)
