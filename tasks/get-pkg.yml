@@ -6,14 +6,68 @@
   tags:
     - always
 
-- name: Create destination directory
-  ansible.builtin.file:
+- name: Validate staging path
+  ansible.builtin.assert:
+    that:
+      - uams_local_pkg_path is match('^/')
+      - "'' not in uams_local_pkg_path.split('/')[1:]"
+      - "'.' not in uams_local_pkg_path.split('/')"
+      - "'..' not in uams_local_pkg_path.split('/')"
+    fail_msg: The staging path must be absolute, without empty, dot or parent components.
+
+- name: Inspect staging directory and its ancestors without following symlinks
+  ansible.builtin.stat:
+    path: "{{ uams_local_pkg_path.split('/')[:item] | join('/') or '/' }}"
+    follow: false
+    get_checksum: false
+    get_mime: false
+    get_attributes: false
+  loop: "{{ range(1, (uams_local_pkg_path.split('/') | length) + 1) | list }}"
+  register: uams_staging_paths
+
+- name: Require root-controlled staging directory and ancestors
+  ansible.builtin.assert:
+    that:
+      - item.stat.exists
+      - item.stat.isdir | default(false)
+      - not (item.stat.islnk | default(false))
+      - item.stat.uid | default(-1) == 0
+      # A root-owned sticky directory, such as /tmp, protects root-owned children.
+      - >-
+        (item.stat.mode | default('0000'))[-2:] is match('^[0145]{2}$')
+        or (item.stat.mode | default('0000'))[-4] in ['1', '3', '5', '7']
+    fail_msg: >-
+      Unsafe staging path {{ item.invocation.module_args.path }}.
+      Use root-owned directories without symlinks or unprotected group/other write access.
+  loop: "{{ uams_staging_paths.results }}"
+  loop_control:
+    label: "{{ item.invocation.module_args.path }}"
+  when: item.stat.exists or item.item < (uams_local_pkg_path.split('/') | length)
+
+- name: Create missing staging directory without adopting an existing path
+  ansible.builtin.command:
+    argv:
+      - mkdir
+      - --mode=0700
+      - --
+      - "{{ uams_local_pkg_path }}"
+  when: not uams_staging_paths.results[-1].stat.exists
+  changed_when: true
+
+- name: Create private package staging directory
+  ansible.builtin.tempfile:
     path: "{{ uams_local_pkg_path }}"
-    mode: "0755"
+    prefix: package-
     state: directory
+  register: uams_package_staging
 
 - name: Download installation package
   ansible.builtin.get_url:
     url: "{{ install_pkg_url }}/uamsclient.{{ pkg_type }}"
-    dest: "{{ uams_local_pkg_path }}/uamsclient.{{ pkg_type }}"
-    mode: "440"
+    dest: "{{ uams_package_staging.path }}/uamsclient.{{ pkg_type }}"
+    tmp_dest: "{{ uams_package_staging.path }}"
+    checksum: "sha256:{{ install_pkg_url }}/uamsclient.{{ pkg_type }}.sha256"
+    force: true
+    owner: root
+    group: root
+    mode: "0440"

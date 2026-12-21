@@ -24,21 +24,35 @@
   tags:
     - always
 
-- name: Retrieve installation package
-  ansible.builtin.include_tasks: get-pkg.yml
-  when: install_new_version and ansible_facts.os_family != 'Windows'
-
 - name: Update UAMS environment variables
   ansible.builtin.include_tasks: build-uams-env-variables.yml
   when: install_new_version
 
-- name: Install UAMS Client package
-  ansible.builtin.include_tasks: install-pkg.yml
-  when: install_new_version and ansible_facts.os_family != 'Windows' and not dev_container_test
+- name: Download and install Linux package in private staging
+  become: true
+  become_user: root
+  when: install_new_version and ansible_facts.os_family != 'Windows' and not ansible_check_mode
+  block:
+    - name: Reset package staging for this invocation
+      ansible.builtin.set_fact:
+        uams_package_staging: {}
 
-- name: Install UAMS Client package (test in container)
-  ansible.builtin.include_tasks: install-pkg-in-container.yml
-  when: install_new_version and ansible_facts.os_family != 'Windows' and dev_container_test
+    - name: Retrieve installation package
+      ansible.builtin.include_tasks: get-pkg.yml
+
+    - name: Install UAMS Client package
+      ansible.builtin.include_tasks: install-pkg.yml
+      when: not dev_container_test
+
+    - name: Install UAMS Client package (test in container)
+      ansible.builtin.include_tasks: install-pkg-in-container.yml
+      when: dev_container_test
+  always:
+    - name: Remove private package staging directory
+      ansible.builtin.file:
+        path: "{{ uams_package_staging.path }}"
+        state: absent
+      when: uams_remove_installer and uams_package_staging.path is defined
 
 - name: Validate installation
   ansible.builtin.include_tasks: check-status.yml
