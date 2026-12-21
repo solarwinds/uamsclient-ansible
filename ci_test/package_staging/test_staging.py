@@ -264,12 +264,21 @@ class PackageStagingTests(unittest.TestCase):
         finally:
             (self.web / "metadata.yml").write_text("version: 999.1\n")
 
+    def test_digest_only_checksum_installs_package(self):
+        self.assert_success(self.apply())
+
     def test_checksum_mismatch_prevents_installation(self):
         (self.web / f"uamsclient.{self.kind}.sha256").write_text("0" * 64)
         result = self.apply()
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertFalse(SAFE_MARKER.exists())
         self.assertEqual(list(STAGING.iterdir()), [])
+
+    def test_checksum_file_with_package_name(self):
+        (self.web / f"uamsclient.{self.kind}.sha256").write_text(
+            f"{self.digest}  uamsclient.{self.kind}\n"
+        )
+        self.assert_success(self.apply())
 
     def test_missing_checksum_prevents_installation(self):
         (self.web / f"uamsclient.{self.kind}.sha256").unlink()
