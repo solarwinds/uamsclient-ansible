@@ -148,6 +148,30 @@ commands:
           yum -y install ansible
 
 jobs:
+  test-package-staging:
+    docker:
+      - image: python:3.12-slim-bookworm
+    steps:
+      - run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git openssh-client python3-apt passwd
+      - checkout
+      - run: |
+          pip install --no-cache-dir ansible-core==2.16.16
+          useradd --uid 1002 attacker
+      - run: python ci_test/package_staging/test_staging.py
+
+  test-package-staging-rpm:
+    docker:
+      - image: fedora:36
+    steps:
+      - run: dnf install -y git openssh-clients python3-pip rpm-build shadow-utils findutils initscripts chkconfig
+      - checkout
+      - run: |
+          python3 -m pip install --no-cache-dir ansible-core==2.16.16
+          useradd --uid 1002 attacker
+      - run: python3 ci_test/package_staging/test_staging.py
+
   ansible-lint:
     docker:
       - image: python:bullseye
@@ -315,6 +339,10 @@ jobs:
 workflows:
   test-and-release-uamsclient-role:
     jobs:
+      - test-package-staging:
+          filters: *filters-test-jobs
+      - test-package-staging-rpm:
+          filters: *filters-test-jobs
       - ansible-lint:
           filters: *filters-test-jobs
       - test-install-and-uninstall-ubuntu-focal:
@@ -347,6 +375,8 @@ workflows:
           filters: *filters-test-jobs
       - release-to-ansible-galaxy:
           requires:
+            - test-package-staging
+            - test-package-staging-rpm
             - ansible-lint
             - test-install-and-uninstall-ubuntu-focal
             - test-install-and-uninstall-ubuntu-jammy-vm
