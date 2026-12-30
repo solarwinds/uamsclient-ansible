@@ -212,9 +212,9 @@ vars_files:
 
 | Variable                  | Description                                                                 |
 |---------------------------|-----------------------------------------------------------------------------|
-| `uams_local_pkg_path`     | Parent directory for a fresh private Linux package-staging directory (default: /tmp/uams). Its parent must exist; existing path components must be root-owned directories, not symlinks. Group/other write access is allowed only with the sticky bit. Also used by the separate DBO installer. |
+| `uams_local_pkg_path`     | Parent for private Linux agent and DBO staging directories (default: `/tmp/uams`). Existing path components must be directories owned by root (or the installer user for DBO), without symlinks. Group/other write access requires the sticky bit. Only the final component is created if missing. |
 | `uams_local_pkg_path_windows` | Override the location where the installation package is stored on Windows (default: value of TEMP env variable) |
-| `uams_remove_installer`   | Whether the installation package should be removed (default: true) |
+| `uams_remove_installer`   | Whether to remove the agent installation package (default: true). The DBO staging directory is always removed, including the DBO installer and generated JSON files. |
 
 # AWX
 

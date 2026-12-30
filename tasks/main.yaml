@@ -97,6 +97,6 @@
 
 - name: Deploy database monitoring
   ansible.builtin.include_tasks: dbo.yml
-  when: ansible_facts.os_family != 'Windows' and 'dbo' in ansible_run_tags
+  when: ansible_facts.os_family != 'Windows' and 'dbo' in ansible_run_tags and not ansible_check_mode
   tags:
     - dbo
