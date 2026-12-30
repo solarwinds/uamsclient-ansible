@@ -25,7 +25,7 @@
 
 - name: Read output of headless installer
   ansible.builtin.slurp:
-    src: "{{ uams_local_pkg_path }}/output.json"
+    src: "{{ uams_dbo_staging.path }}/output.json"
   register: output
   tags:
     - dbo

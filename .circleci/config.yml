@@ -154,12 +154,13 @@ jobs:
     steps:
       - run: |
           apt-get update
-          apt-get install -y --no-install-recommends git openssh-client python3-apt passwd
+          apt-get install -y --no-install-recommends git openssh-client python3-apt passwd unzip
       - checkout
       - run: |
           pip install --no-cache-dir ansible-core==2.16.16
           useradd --uid 1002 attacker
       - run: python ci_test/package_staging/test_staging.py
+      - run: python ci_test/test_dbo_staging.py
 
   test-package-staging-rpm:
     docker:
